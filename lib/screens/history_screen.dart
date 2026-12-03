@@ -1,95 +1,262 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class BookingHistoryScreen extends StatelessWidget {
+import '../core/theme/app_tokens.dart';
+import '../core/utils/formatters.dart';
+import '../core/widgets/empty_state.dart';
+import '../core/widgets/error_view.dart';
+import '../core/widgets/loading_skeleton.dart';
+import '../core/widgets/status_chip.dart';
+import '../features/booking/domain/booking_entity.dart';
+import '../features/booking/presentation/booking_providers.dart';
+import '../features/gor/presentation/gor_providers.dart';
+import 'booking_screen.dart';
+
+class BookingHistoryScreen extends ConsumerStatefulWidget {
   const BookingHistoryScreen({super.key});
 
-  // Data dummy, nanti bisa diganti dari database / API
-  static const List<Map<String, String>> _bookings = [
-    {
-      'title': 'Lapangan Futsal A',
-      'date': '12 Okt 2026, 19:00 - 20:00',
-      'status': 'Selesai',
-    },
-    {
-      'title': 'Lapangan Badminton 2',
-      'date': '15 Okt 2026, 16:00 - 17:00',
-      'status': 'Akan Datang',
-    },
-    {
-      'title': 'Lapangan Basket',
-      'date': '02 Okt 2026, 08:00 - 10:00',
-      'status': 'Dibatalkan',
-    },
-  ];
+  @override
+  ConsumerState<BookingHistoryScreen> createState() =>
+      _BookingHistoryScreenState();
+}
 
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'Selesai':
-        return Colors.green;
-      case 'Akan Datang':
-        return Colors.orange;
-      default:
-        return Colors.red;
+class _BookingHistoryScreenState extends ConsumerState<BookingHistoryScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _cancel(BookingEntity booking) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Batalkan Booking?'),
+        content:
+            const Text('Slot booking akan dibatalkan dan tersedia kembali.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Tidak'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(bookingRepositoryProvider).cancel(booking.id);
+    ref.invalidate(bookingHistoryProvider);
+  }
+
+  Future<void> _delete(BookingEntity booking) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Riwayat?'),
+        content: const Text('Riwayat booking yang dibatalkan akan dihapus.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(bookingRepositoryProvider).delete(booking.id);
+    ref.invalidate(bookingHistoryProvider);
+  }
+
+  Future<void> _reschedule(BookingEntity booking) async {
+    final gor = await ref.read(gorDetailProvider(booking.gorId).future);
+    if (gor == null || !mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => BookingScreen(gor: gor, booking: booking),
+      ),
+    );
+  }
+
+  List<BookingEntity> _filter(
+    List<BookingEntity> bookings,
+    int tabIndex,
+  ) {
+    if (tabIndex == 0) {
+      return bookings.where((item) => item.isUpcoming).toList();
     }
+    if (tabIndex == 1) {
+      return bookings.where((item) => item.isCompleted).toList();
+    }
+    return bookings.where((item) => item.status == 'cancelled').toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final bookings = ref.watch(bookingHistoryProvider);
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Color(0xff9251d7),
-        foregroundColor: Colors.white,
         title: const Text('Riwayat Booking'),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Akan Datang'),
+            Tab(text: 'Selesai'),
+            Tab(text: 'Dibatalkan'),
+          ],
+        ),
       ),
-      body: _bookings.isEmpty
-          ? const Center(child: Text('Belum ada riwayat booking'))
-          : ListView.separated(
-              padding: const EdgeInsets.all(20),
-              itemCount: _bookings.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final item = _bookings[index];
-                final color = _statusColor(item['status']!);
+      body: bookings.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: LoadingSkeleton(),
+        ),
+        error: (error, stackTrace) => ErrorView(
+          message: 'Riwayat gagal dimuat: $error',
+          onRetry: () => ref.invalidate(bookingHistoryProvider),
+        ),
+        data: (items) => TabBarView(
+          controller: _tabController,
+          children: [
+            _BookingList(
+              items: _filter(items, 0),
+              emptyMessage: 'Belum ada booking yang akan datang.',
+              onCancel: _cancel,
+              onReschedule: _reschedule,
+              onDelete: null,
+            ),
+            _BookingList(
+              items: _filter(items, 1),
+              emptyMessage: 'Belum ada booking selesai.',
+              onCancel: null,
+              onReschedule: null,
+              onDelete: null,
+            ),
+            _BookingList(
+              items: _filter(items, 2),
+              emptyMessage: 'Belum ada booking dibatalkan.',
+              onCancel: null,
+              onReschedule: null,
+              onDelete: _delete,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-                return Card(
-                  elevation: 2,
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(14),
-                    leading: const CircleAvatar(
-                      backgroundColor: Colors.deepPurple,
-                      child: Icon(Icons.event, color: Colors.white),
-                    ),
-                    title: Text(
-                      item['title']!,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(item['date']!),
-                    ),
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: color.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
+class _BookingList extends StatelessWidget {
+  const _BookingList({
+    required this.items,
+    required this.emptyMessage,
+    required this.onCancel,
+    required this.onReschedule,
+    required this.onDelete,
+  });
+
+  final List<BookingEntity> items;
+  final String emptyMessage;
+  final Future<void> Function(BookingEntity)? onCancel;
+  final Future<void> Function(BookingEntity)? onReschedule;
+  final Future<void> Function(BookingEntity)? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return EmptyState(
+        message: emptyMessage,
+        icon: Icons.event_busy_outlined,
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      itemCount: items.length,
+      separatorBuilder: (_, index) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (context, index) {
+        final booking = items[index];
+        final status = booking.status == 'cancelled'
+            ? 'cancelled'
+            : booking.isCompleted
+                ? 'completed'
+                : 'active';
+        final statusLabel = status == 'cancelled'
+            ? 'Dibatalkan'
+            : status == 'completed'
+                ? 'Selesai'
+                : 'Akan Datang';
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        item['status']!,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        booking.gorName,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
                         ),
                       ),
                     ),
-                    onTap: () {},
-                  ),
-                );
-              },
+                    StatusChip(label: statusLabel, status: status),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(AppFormatters.date(booking.bookingDate)),
+                Text(
+                  '${booking.startHour}:00 - ${booking.endHour}:00 '
+                  '(${booking.durationHours} jam)',
+                ),
+                Text(AppFormatters.rupiah(booking.totalPrice)),
+                if (onReschedule != null ||
+                    onCancel != null ||
+                    onDelete != null)
+                  const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    if (onReschedule != null)
+                      OutlinedButton(
+                        onPressed: () => onReschedule!(booking),
+                        child: const Text('Reschedule'),
+                      ),
+                    if (onCancel != null)
+                      TextButton(
+                        onPressed: () => onCancel!(booking),
+                        child: const Text('Batalkan'),
+                      ),
+                    if (onDelete != null)
+                      TextButton(
+                        onPressed: () => onDelete!(booking),
+                        child: const Text('Hapus'),
+                      ),
+                  ],
+                ),
+              ],
             ),
+          ),
+        );
+      },
     );
   }
 }

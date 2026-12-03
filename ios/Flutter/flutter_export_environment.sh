@@ -1,9 +1,10 @@
 #!/bin/sh
 # This is a generated file; do not edit or check into version control.
-export "FLUTTER_ROOT=/home/ubuntu/flutter"
-export "FLUTTER_APPLICATION_PATH=/home/ubuntu/projects/click_counter"
+export "FLUTTER_ROOT=C:\Users\blue\Downloads\flutter_windows_3.50.1-stable\flutter"
+export "FLUTTER_APPLICATION_PATH=C:\Users\blue\Downloads\GorList"
+export "FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=C:\Users\blue\Downloads\GorList\ios\Flutter\ephemeral\Packages\.packages\FlutterFramework"
 export "COCOAPODS_PARALLEL_CODE_SIGN=true"
-export "FLUTTER_TARGET=lib/main.dart"
+export "FLUTTER_TARGET=lib\main.dart"
 export "FLUTTER_BUILD_DIR=build"
 export "FLUTTER_BUILD_NAME=1.0.0"
 export "FLUTTER_BUILD_NUMBER=1"

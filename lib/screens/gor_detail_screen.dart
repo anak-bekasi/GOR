@@ -1,249 +1,185 @@
 import 'package:flutter/material.dart';
-import '../models/gor_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/theme/app_tokens.dart';
+import '../core/utils/formatters.dart';
+import '../features/auth/presentation/auth_controller.dart';
+import '../features/gor/domain/gor_entity.dart';
+import '../features/gor/presentation/gor_providers.dart';
 import 'booking_screen.dart';
 
-class GorDetailScreen extends StatelessWidget {
-  final Gor gor;
+class GorDetailScreen extends ConsumerWidget {
+  const GorDetailScreen({super.key, required this.gor});
 
-  const GorDetailScreen({
-    super.key,
-    required this.gor,
-  });
+  final GorEntity gor;
 
-  // Warna tema aplikasi
-  static const Color ungu = Color(0xFF914FD6);
-  static const Color hijau = Colors.green;
-  static const Color unguMuda = Color(0xFFF1E5FC);
-  static const Color latar = Color(0xFFFAF8FC);
-  static const Color teks = Color(0xFF25212A);
+  Future<void> _toggleFavorite(WidgetRef ref) async {
+    final user = ref.read(authControllerProvider).asData?.value;
+    if (user == null) return;
+    await ref.read(favoriteRepositoryProvider).toggle(
+          userId: user.id,
+          gorId: gor.id,
+        );
+    ref.invalidate(favoriteIdsProvider);
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final favorites = ref.watch(favoriteIdsProvider);
+    final favoriteIds = favorites.asData?.value ?? const <int>{};
+    final isFavorite = favoriteIds.contains(gor.id);
+    final images = gor.images.isEmpty ? [gor.coverImageUrl] : gor.images;
+
     return Scaffold(
-      backgroundColor: latar,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
             expandedHeight: 280,
             pinned: true,
-            backgroundColor: Colors.grey.shade400,
             foregroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
-              background: Image.network(
-                gor.image,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: unguMuda,
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.sports_basketball,
-                      size: 70,
-                      color: ungu,
+              background: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PageView(
+                    children: [
+                      for (final image in images)
+                        Image.network(
+                          image,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, error, stackTrace) =>
+                              const ColoredBox(
+                            color: AppColors.primary,
+                            child: Center(
+                              child: Icon(
+                                Icons.sports,
+                                size: 72,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Positioned(
+                    right: 16,
+                    top: 52,
+                    child: CircleAvatar(
+                      backgroundColor: Colors.white,
+                      child: IconButton(
+                        onPressed: () => _toggleFavorite(ref),
+                        icon: Icon(
+                          isFavorite ? Icons.favorite : Icons.favorite_border,
+                          color: AppColors.danger,
+                        ),
+                      ),
                     ),
-                  );
-                },
+                  ),
+                ],
               ),
             ),
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Nama GOR
                   Text(
                     gor.name,
-                    style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                      color: teks,
-                    ),
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
-
-                  const SizedBox(height: 8),
-
-                  // Lokasi GOR
+                  const SizedBox(height: AppSpacing.sm),
                   Row(
                     children: [
                       const Icon(
                         Icons.location_on,
-                        color: Colors.red,
-                        size: 21,
+                        color: AppColors.danger,
                       ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          gor.location,
-                          style: const TextStyle(
-                            color: Colors.black54,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(child: Text(gor.address)),
                     ],
                   ),
-
-                  const SizedBox(height: 22),
-
-                  // Kartu harga sewa
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: unguMuda,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: const Color(0xFFE0C8F8),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: AppSpacing.lg),
+                  Card(
+                    color: AppColors.primary.withValues(alpha: 0.10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Row(
+                        children: [
+                          const CircleAvatar(
+                            backgroundColor: Colors.white,
+                            child: Icon(
+                              Icons.payments_outlined,
+                              color: AppColors.primary,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.payments_outlined,
-                            color: ungu,
-                            size: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
+                          const SizedBox(width: AppSpacing.md),
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Harga Sewa',
-                                style: TextStyle(
-                                  color: Colors.black54,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
+                              const Text('Harga Sewa'),
                               Text(
-                                'Rp ${gor.price.toString().replaceAllMapped(
-                                      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-                                      (match) => '${match[1]}.',
-                                    )} / jam',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black,
-                                ),
+                                '${AppFormatters.rupiah(gor.pricePerHour)} / jam',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-
-                  const SizedBox(height: 28),
-
-                  // Tentang GOR
-                  const Text(
-                    'Tentang GOR',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: teks,
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
-                    gor.description,
-                    style: const TextStyle(
-                      color: Colors.black54,
-                      height: 1.6,
-                      fontSize: 15,
-                    ),
+                    'Tentang GOR',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
-
-                  const SizedBox(height: 28),
-
-                  // Fasilitas
-                  const Text(
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(gor.description),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
                     'Fasilitas',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: teks,
-                    ),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
-
-                  const SizedBox(height: 12),
-
+                  const SizedBox(height: AppSpacing.sm),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: gor.facilities.map((facility) {
-                      return Chip(
-                        backgroundColor: unguMuda,
-                        side: BorderSide.none,
-                        avatar: const Icon(
-                          Icons.check_circle,
-                          size: 18,
-                          color: hijau,
-                        ),
-                        label: Text(
-                          facility,
-                          style: const TextStyle(
-                            color: teks,
-                            fontWeight: FontWeight.w500,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (final facility in gor.facilities)
+                        Chip(
+                          avatar: const Icon(
+                            Icons.check_circle,
+                            color: AppColors.success,
                           ),
+                          label: Text(facility),
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      );
-                    }).toList(),
+                    ],
                   ),
-
-                  const SizedBox(height: 30),
-
-                  // Tombol booking
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => BookingScreen(
-                              gor: gor,
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.calendar_month),
-                      label: const Text(
-                        'BOOKING SEKARANG',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: ungu,
-                        foregroundColor: Colors.white,
-                        elevation: 3,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
+                  const SizedBox(height: AppSpacing.lg),
+                  ElevatedButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => BookingScreen(gor: gor),
                       ),
                     ),
+                    icon: const Icon(Icons.calendar_month),
+                    label: const Text('BOOKING SEKARANG'),
                   ),
-
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppSpacing.lg),
                 ],
               ),
             ),

@@ -1,0 +1,14 @@
+{
+  "@@locale": "en",
+  "appTitle": "GOR Booking",
+  "settings": "Settings",
+  "notifications": "Notifications",
+  "language": "Language",
+  "darkMode": "Dark Mode",
+  "about": "About",
+  "adminManageGors": "Manage GORs",
+  "changePassword": "Change Password",
+  "chooseLanguage": "Choose Language",
+  "aboutDescription": "Sports arena court booking application.",
+  "loading": "Loading..."
+}

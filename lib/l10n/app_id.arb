@@ -1,0 +1,14 @@
+{
+  "@@locale": "id",
+  "appTitle": "GOR Booking",
+  "settings": "Pengaturan",
+  "notifications": "Notifikasi",
+  "language": "Bahasa",
+  "darkMode": "Mode Gelap",
+  "about": "Tentang Aplikasi",
+  "adminManageGors": "Kelola GOR",
+  "changePassword": "Ubah Password",
+  "chooseLanguage": "Pilih Bahasa",
+  "aboutDescription": "Aplikasi pemesanan lapangan GOR.",
+  "loading": "Memuat..."
+}

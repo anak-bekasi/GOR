@@ -1,0 +1,1 @@
+{"isEntrypoint":false,"deps":["sqflite_common|lib/src/path_utils.dart","sqflite_common_ffi_web|lib/src/web_path.dart","sqlite3|lib/wasm.dart","web|lib/web.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["js_interop","js_interop_unsafe","math"],"hasMain":false}
