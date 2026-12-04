@@ -1,1 +1,0 @@
-{"isEntrypoint":true,"deps":["sqflite_common_ffi_web|lib/src/web/worker_message_utils.dart","test|lib/test.dart","web|lib/web.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["js_interop"],"hasMain":true}

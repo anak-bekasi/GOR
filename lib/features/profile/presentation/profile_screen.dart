@@ -68,7 +68,6 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
       body: authState.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(AppSpacing.md),

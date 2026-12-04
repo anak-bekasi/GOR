@@ -205,6 +205,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   label: 'SIMPAN PROFIL',
                   onPressed: _saveProfile,
                   loading: _savingProfile,
+                  backgroundColor: Colors.green,
                 ),
               ],
             ),
